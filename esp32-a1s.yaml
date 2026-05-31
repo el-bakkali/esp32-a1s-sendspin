@@ -204,30 +204,14 @@ media_player:
       sources:
         - sendspin_source
 
-# ===== Track metadata (optional, drives HA entities / displays) =====
+# ===== Track metadata (optional, drives HA entities / displays, valid options are 'title', 'artist', 'album', 'album_artist') =====
 text_sensor:
   - platform: sendspin
     type: title
     name: Track Title
-
   - platform: sendspin
     type: artist
     name: Artist
-
   - platform: sendspin
     type: album
     name: Album
-
-  - platform: sendspin
-    type: year
-    name: Year
-
-  - platform: sendspin
-    type: track
-    name: Track Number
-
-# Numeric metadata (track duration, progress, etc.)
-sensor:
-  - platform: sendspin
-    type: track_duration
-    id: sendspin_track_duration
