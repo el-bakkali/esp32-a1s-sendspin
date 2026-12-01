@@ -217,14 +217,17 @@ text_sensor:
   - platform: sendspin
     type: album
     name: Album
-
-  - platform: sendspin
-    type: year
-    name: Year
-
-  - platform: sendspin
-    type: track
-    name: Track Number
+    
+  # Year and Tracknumber have been deleted in the latest sendspin update
+  # https://github.com/esphome/esphome/commit/94e300389c8accb7387d342e6d9ce75cad694fa7
+  #
+  # - platform: sendspin
+  #  type: year
+  #  name: Year
+  #
+  # - platform: sendspin
+  #  type: track
+  #  name: Track Number
 
 # Numeric metadata (track duration, progress, etc.)
 sensor:
