@@ -1,34 +1,55 @@
-# ESP32-A1S Audio Kit - Sendspin Configuration
+# Sendspin player for the ESP32-A1S Audio Kit
 
-[![ESPHome](https://img.shields.io/badge/ESPHome-2026.3.x-blue.svg)](https://esphome.io/)
-[![Music Assistant](https://img.shields.io/badge/Music%20Assistant-Sendspin-green.svg)](https://music-assistant.io/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![ESPHome](https://img.shields.io/badge/ESPHome-2026.12.0%2B-blue.svg)](https://esphome.io/)
+[![Music Assistant](https://img.shields.io/badge/Music%20Assistant-2.11.0%2B-green.svg)](https://music-assistant.io/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-A working ESPHome configuration for the **AI-Thinker ESP32-A1S Audio Kit** with **Sendspin** protocol support for synchronized multi-room audio playback via [Music Assistant](https://music-assistant.io/).
+This ESPHome config turns the AI-Thinker ESP32-A1S Audio Kit into a [Sendspin](https://www.sendspin-audio.com/) player. [Music Assistant](https://music-assistant.io/) can play to it in sync with your other Sendspin speakers.
 
-## Features
+## What the config does
 
-- ✅ **Sendspin Protocol** - Synchronized multi-room audio playback
-- ✅ **ES8388 Audio Codec** - High-quality audio DAC/ADC
-- ✅ **Music Assistant Integration** - Stream music from various sources
-- ✅ **Track Metadata** - Display track title, artist, album info
-- ✅ **Hardware Controls** - 6 physical buttons on the board
-- ✅ **Jack Detection** - Automatic headphone jack status
-- ✅ **Microphone Support** - Built-in microphone input
-- ✅ **LED Control** - Onboard status LED
+- Plays 48 kHz, 16-bit stereo audio through the headphone jack and speaker outputs.
+- Adds a media player named "Sendspin Media Player" to Home Assistant.
+- Reports the track title, artist and album as text sensors.
+- Reports the six on-board keys and the headphone jack as binary sensors. The keys don't control playback unless you add automations for them.
+- Adds controls for the speaker amplifier, the audio output, the microphone input and the red LED. The LED also blinks when ESPHome has a warning or error.
+- Sets up the on-board microphone. Nothing records from it yet.
 
 ## Requirements
 
-- **Hardware**: AI-Thinker ESP32-A1S Audio Kit (with ES8388 codec)
-- **Software**: 
-  - ESPHome 2026.3.x or later
-  - Home Assistant
-  - Music Assistant 2.7.0 beta 19 or later
+- An AI-Thinker ESP32-A1S Audio Kit with the ES8388 codec and PSRAM
+- ESPHome 2026.12.0 or newer
+- Home Assistant 2026.9.0 or newer
+- Music Assistant 2.11.0 or newer
 
-> **⚠️ Important Notice:** This configuration relies on **external components from unmerged ESPHome pull requests**. These PRs are work-in-progress and may change or break at any time as upstream development continues. You will need to update commit references when breaking changes occur. **If you prefer a stable, low-maintenance setup, consider waiting until these components are officially merged into an ESPHome stable release.** This repo will be updated accordingly when that happens.
-## Quick Start
+Sendspin is part of ESPHome, so the config needs no external components. ESPHome still [marks Sendspin as experimental](https://esphome.io/components/sendspin/), and a future release may break this config.
 
-### 1. Clone this repository
+## Upgrading an existing board
+
+ESPHome 2026.12.0 moved to a newer Sendspin protocol that encrypts every connection. Update Home Assistant and Music Assistant first. Then pull the latest config and flash the board again.
+
+```bash
+git pull
+esphome run esp32-a1s.yaml
+```
+
+The config now encrypts over-the-air updates with the API encryption key instead of an OTA password. A board running firmware built before ESPHome 2026.9.0 can't accept an encrypted update yet. The upload stops with `the device did not offer encryption`. For that one upload, change the `ota` block to this, with `ota_password` still set to your old password:
+
+```yaml
+ota:
+  - platform: esphome
+    password: !secret ota_password
+    encryption:
+      allow_plaintext_upload: true
+```
+
+This upload travels unencrypted, like your earlier updates. After it succeeds, remove the `password` and `allow_plaintext_upload` lines. See [enabling encryption on an existing device](https://esphome.io/components/ota/esphome/#enabling-encryption-on-an-existing-device) for details.
+
+If you keep your own copy of the config, delete any `external_components` block. Also delete the `year` and `track` text sensors, which ESPHome no longer supports.
+
+## Setup
+
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/el-bakkali/esp32-a1s-sendspin.git
@@ -37,40 +58,49 @@ cd esp32-a1s-sendspin
 
 ### 2. Create your secrets file
 
-Copy the example secrets file and fill in your details:
+Copy the example file:
 
 ```bash
 cp secrets.yaml.example secrets.yaml
 ```
 
-Edit `secrets.yaml` with your credentials:
+Fill in your own values in `secrets.yaml`:
 
 ```yaml
 wifi_ssid: "Your-WiFi-Name"
 wifi_password: "Your-WiFi-Password"
-api_encryption_key: "your-32-character-base64-key"
-ota_password: "your-ota-password"
+api_encryption_key: "your-base64-key"
 ap_password: "fallback-ap-password"
 ```
 
-> **Tip**: Generate an API encryption key using: `openssl rand -base64 32`
+The API encryption key is 32 random bytes in base64. It also encrypts over-the-air updates. Generate one with `openssl rand -base64 32`, or copy one from the [ESPHome API page](https://esphome.io/components/api/).
 
-### 3. Flash to your device
+### 3. Flash the board
 
 ```bash
 esphome run esp32-a1s.yaml
 ```
 
-Or use the ESPHome Dashboard in Home Assistant.
+You can also use ESPHome Device Builder in Home Assistant. Copy the config into it and add the same four values to its secrets file.
 
-### 4. Configure Music Assistant
+### 4. Play music
 
-1. Install Music Assistant in Home Assistant
-2. Add your ESP32-A1S as a player
-3. The device will appear as "Sendspin Media Player"
-4. Start streaming!
+1. Add the board to Home Assistant through the ESPHome integration. Enter your API encryption key if Home Assistant asks for it.
+2. Open the player list in the Music Assistant settings. The board appears on its own as "ESP32-A1S".
+3. Select the board as the player and start a track.
 
-## Hardware Pin Configuration
+## Limit who can play
+
+By default, any Sendspin server on your network can play to the board. To allow only paired servers, first [pair the board](https://esphome.io/components/sendspin/#pairing) with Music Assistant. Home Assistant 2026.11.0 or newer can pass the board's pairing token to the server for you. Then add this line to the config and flash again:
+
+```yaml
+sendspin:
+  id: sendspin_hub
+  task_stack_in_psram: true
+  unpaired_access: false
+```
+
+## Pin assignments
 
 | Function | GPIO | Notes |
 |----------|------|-------|
@@ -91,75 +121,59 @@ Or use the ESPHome Dashboard in Home Assistant.
 | Key 5 | GPIO18 | Button |
 | Key 6 | GPIO5 | Button |
 
-## DIP Switch Configuration
+## DIP switches
 
-For the ESP32 Audio Kit V2.2, set the DIP switches as follows:
+Set the switches on the ESP32 Audio Kit V2.2 like this. Wrong positions can stop audio output or block flashing and serial communication.
 
-| Switch | Position | Purpose |
-|--------|----------|---------|
-| 1 | ON | |
-| 2 | ON | |
-| 3 | ON | |
-| 4 | OFF | |
-| 5 | OFF | |
-
-> **Note:** Incorrect DIP switch settings can prevent audio output or interfere with flashing/serial communication.
+| Switch | Position |
+|--------|----------|
+| 1 | ON |
+| 2 | ON |
+| 3 | ON |
+| 4 | OFF |
+| 5 | OFF |
 
 ## Troubleshooting
 
-### No Audio Output
+### No audio
 
-1. **Check DAC Output setting** - DAC Output is automatically set to `BOTH` on boot. If changed, verify it's set back to `BOTH` in Home Assistant
-2. **Verify AMP Switch** - Make sure "AMP Switch" is ON
-3. **Check volume** - Ensure media player volume is not at minimum
-4. **Clear ESPHome cache** - Delete `.esphome/external_components/` folder and recompile
+1. Check that "AMP Switch" is on.
+2. Check that "DAC Output" is set to `BOTH`. The config sets this on every boot.
+3. Raise the volume on the media player.
+4. Check the DIP switch positions.
 
-### Compilation Errors
+### The build fails
 
-If you encounter compilation errors with external components:
-- Make sure you are running **ESPHome 2026.3.x or later** — earlier versions have known mDNS and audio component incompatibilities
-- Delete your `.esphome/external_components/` cache folder and recompile to clear stale component versions
-- Since this config uses pinned commit hashes from upstream PRs, updates to those PRs may require new commit references — check this repo for the latest tested config
+1. Run `esphome version` and check that it reports 2026.12.0 or newer.
+2. Run `esphome clean esp32-a1s.yaml`, then build again.
+3. If ESPHome rejects `type: year` or `type: track`, your config is out of date. Run `git pull`.
 
-### Sendspin Player Not Appearing in Music Assistant
+ESPHome warns that GPIO0 and GPIO5 are strapping pins. The board connects the audio master clock and Key 6 to them, so these warnings are expected.
 
-- Verify your device logs show mDNS registration on boot (look for `[mdns:194]: mDNS:` lines)
-- If running Music Assistant in Docker, it **must** be in host network mode to receive mDNS broadcasts
-- If running as a Home Assistant add-on, mDNS should work automatically
+### The board is missing from Music Assistant
 
-### Connection Issues
-
-- Ensure your WiFi credentials are correct in `secrets.yaml`
-- Check that Music Assistant 2.7.0 beta 19 or later is installed
-- Verify the device appears in Home Assistant
-
-## External Components
-
-This configuration uses several external components from ESPHome pull requests:
-
-| Component | PR/Commit | Description |
-|-----------|-----------|-------------|
-| sendspin | [PR#14933](https://github.com/esphome/esphome/pull/14933) | Sendspin protocol |
-
-> **⚠️ Warning**: These are work-in-progress PRs that have **not yet been merged** into ESPHome stable. The configuration uses **pinned commit hashes** for reproducibility, but upstream changes may require updates. If you experience issues after an ESPHome update, check this repo for updated references or consider waiting for these components to land in an official ESPHome release.
+1. Look for "ESP32-A1S" in the player list. "Sendspin Media Player" is the name Home Assistant uses.
+2. Check that Music Assistant is 2.11.0 or newer.
+3. Check that your network passes mDNS traffic and allows TCP port 8928 between the board and Music Assistant.
+4. If you run Music Assistant in Docker, use host network mode.
+5. If discovery still fails, add the board's IP address under "Manual IP addresses for discovery" in the [Sendspin settings](https://www.music-assistant.io/player-support/sendspin/#settings).
 
 ## Contributing
 
-Contributions are welcome! Please feel free to submit a Pull Request.
+Pull requests are welcome.
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+The project uses the [MIT License](LICENSE).
 
-## Acknowledgments
+## Credits
 
-- [ESPHome](https://esphome.io/) team for the amazing platform
-- [Music Assistant](https://music-assistant.io/) team for Sendspin protocol
-- [@kahrendt](https://github.com/kahrendt) for the Sendspin ESPHome implementation
-- The ESPHome community for testing and feedback
+- The [ESPHome](https://esphome.io/) project and its community
+- The [Open Home Foundation](https://www.openhomefoundation.org/) and the [Music Assistant](https://music-assistant.io/) team for Sendspin
+- [@kahrendt](https://github.com/kahrendt) for the Sendspin component in ESPHome
 
-## Related Links
+## Links
 
-- [ESPHome ES8388 Documentation](https://esphome.io/components/audio_dac/es8388/)
-- [Sendspin PR#14933](https://github.com/esphome/esphome/pull/14933)
-- [Music Assistant](https://music-assistant.io/)
+- [ESPHome Sendspin documentation](https://esphome.io/components/sendspin/)
+- [ESPHome ES8388 documentation](https://esphome.io/components/audio_dac/es8388/)
+- [Music Assistant Sendspin documentation](https://www.music-assistant.io/player-support/sendspin/)
